@@ -1,3 +1,4 @@
+import { registerOptionalSlot } from './compatibility.js';
 import { THEME_TOKENS } from './tokens.js';
 
 export const PLUGIN_ID = 'dsh-campus-seu';
@@ -50,20 +51,17 @@ export function installAppearance(ctx, preferences, components, { onError = () =
     try {
       disposers.push(ctx.theme.overrideTokens(PLUGIN_ID, THEME_TOKENS));
       disposers.push(installDecorations());
+      const unavailable = new Set();
+      function report(name) {
+        unavailable.add(name);
+        notify(onError, new Error('当前 DSH 暂不支持部分校园元素（' + [...unavailable].join('、') + '）。'));
+      }
       for (const [name, component] of Object.entries(components)) {
-        disposers.push(ctx.slots.inject(name, () => {
-          try {
-            return ctx.slots.register({ name, priority: -50, inject: () => ({ preferences }) }, component);
-          } catch (error) {
-            if (synchronizing) throw error;
-            // A slot may be declared only after the initial setup has finished.
-            fail(error);
-            return () => {};
-          }
-        }));
+        const options = { name, priority: -50, inject: () => ({ preferences }) };
+        disposers.push(registerOptionalSlot(ctx, options, component, report));
       }
       active = true;
-      notify(onReady);
+      if (!unavailable.size) notify(onReady);
     } catch (error) { fail(error); }
     finally { synchronizing = false; }
   }

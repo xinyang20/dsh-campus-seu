@@ -1,3 +1,6 @@
+import { version } from '../../package.json';
+import { createUpdater } from './updates.js';
+import { connectPluginManager, registerOptionalSlot } from './compatibility.js';
 import { createPreferencesStore } from './preferences.js';
 import { installAppearance, PLUGIN_ID } from './lifecycle.js';
 import { CampusFooter, HeroBrand, SidebarMark, SidebarName } from './visuals.jsx';
@@ -10,6 +13,8 @@ import { css as menuCss } from './menu-style.js';
 export const inject = ['slots', 'theme'];
 export function apply(ctx) {
   const preferences = createPreferencesStore();
+  const updater = createUpdater(version);
+  connectPluginManager(ctx, updater);
   let appearanceError = '';
   const listeners = new Set();
   const appearanceStatus = {
@@ -39,6 +44,7 @@ export function apply(ctx) {
       return () => style.remove();
     },
   }));
-  ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({ name: 'sidebar.footer.action', id: PLUGIN_ID, order: 10, inject: () => ({ preferences }) }, CampusFooter));
-  ctx.slots.inject('settings.section', () => ctx.slots.register({ name: 'settings.section', id: PLUGIN_ID, order: 100, label: () => '校园主题(SEU)', inject: () => ({ preferences, appearanceStatus }) }, SettingsPage));
+  registerOptionalSlot(ctx, { name: 'sidebar.footer.action', id: PLUGIN_ID, order: 10, inject: () => ({ preferences }) }, CampusFooter,
+    () => appearanceStatus.update('当前 DSH 暂不支持侧栏铭牌。'));
+  ctx.slots.inject('settings.section', () => ctx.slots.register({ name: 'settings.section', id: PLUGIN_ID, order: 100, label: () => '校园主题(SEU)', inject: () => ({ preferences, appearanceStatus, updater }) }, SettingsPage));
 }

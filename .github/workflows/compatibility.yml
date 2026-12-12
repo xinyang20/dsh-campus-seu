@@ -1,0 +1,90 @@
+name: DSH compatibility
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['package.json', 'pnpm-lock.yaml', 'src/**', 'scripts/**', 'tests/**', '.github/workflows/compatibility.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dsh-compatibility-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      versions: ${{ steps.select.outputs.versions }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - id: select
+        run: |
+          versions=$(pnpm --silent run check:host discover)
+          echo "versions=$versions" >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: discover
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJSON(needs.discover.outputs.versions) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DSH_VERSION: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Prepare a candidate only in this disposable checkout
+        run: pnpm run check:host propose "$DSH_VERSION"
+      - name: Install package, start DSH and exercise the theme in Chrome
+        run: pnpm run check:host test "$DSH_VERSION"
+      - run: git diff --exit-code -- lib/client.js
+
+  report:
+    if: always() && !cancelled() && github.ref == 'refs/heads/main'
+    needs: [discover, verify]
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@v6
+      - if: needs.verify.result == 'success'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Report failures or propose the tested range from a clean checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSIONS: ${{ needs.discover.outputs.versions }}
+          VERIFIED: ${{ needs.verify.result }}
+        run: bash scripts/report-compatibility.sh

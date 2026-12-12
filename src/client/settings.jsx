@@ -1,3 +1,4 @@
+import { UpdatePanel } from './update-panel.jsx';
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { MAX_MASCOT_BYTES, validateMascotDataUrl } from './preferences.js';
 import { CampusPicker } from './campus-picker.jsx';
@@ -24,7 +25,7 @@ async function decodeImage(dataUrl) {
   if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth * image.naturalHeight > 40_000_000) throw new Error('图片尺寸过大或无效，请使用不超过 4000 万像素的图片。');
 }
 
-export function SettingsPage({ preferences, appearanceStatus }) {
+export function SettingsPage({ preferences, appearanceStatus, updater }) {
   const state = useSyncExternalStore(preferences.subscribe, preferences.getSnapshot, preferences.getSnapshot);
   const appearanceError = useSyncExternalStore(appearanceStatus.subscribe, appearanceStatus.getSnapshot, appearanceStatus.getSnapshot);
   const [notice, setNotice] = useState('');
@@ -76,6 +77,7 @@ export function SettingsPage({ preferences, appearanceStatus }) {
       <input ref={picker} className="dsh-seu-file-input" type="file" accept="image/png,image/jpeg,image/webp" aria-label="选择叮东图片" onChange={selectImage} />
     </div>
     <div className="dsh-seu-save-status" aria-live="polite">{error ? <p role="alert" className="dsh-seu-setting-error">{error}</p> : <p role="status">{notice || '设置即时生效，仅应用于当前浏览器。'}</p>}</div>
+    <UpdatePanel updater={updater} />
     <MaterialSources />
     <footer className="dsh-seu-settings-footer"><button className="dsh-seu-button" onClick={reset}>恢复主题默认设置</button></footer>
   </div></section>;

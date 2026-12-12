@@ -8,6 +8,7 @@ const manifest = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf
 const runtimeDirectory = path.resolve(root, process.argv[3] ?? 'node_modules/@deepseek-ai/dsh');
 const runtime = JSON.parse(await readFile(path.join(runtimeDirectory, 'package.json'), 'utf8'));
 assert.equal(runtime.name, '@deepseek-ai/dsh');
+if (process.env.DSH_EXPECT_VERSION) assert.equal(runtime.version, process.env.DSH_EXPECT_VERSION);
 if (!process.argv[3]) assert.equal(runtime.version, manifest.devDependencies['@deepseek-ai/dsh']);
 const cli = path.join(runtimeDirectory, runtime.bin.dsh);
 let source = process.argv[2] ?? `.runtime/dist/${manifest.name}-${manifest.version}.tgz`;
@@ -86,6 +87,15 @@ try {
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('content-type'), name.endsWith('.jpg') ? 'image/jpeg' : 'image/png');
     assert.equal((await response.arrayBuffer()).byteLength, (await stat(path.join(installedDirectory, 'assets', name))).size);
+  }
+  if (process.env.DSH_CHECK_BROWSER === '1') {
+    const { checkBrowser } = await import('./browser-check.mjs');
+    await checkBrowser(origin, cookie);
+    if (process.env.DSH_INSTALL_RELEASE) {
+      const active = JSON.parse(await readFile(path.join(installedDirectory, 'package.json'), 'utf8'));
+      assert.equal(active.version, process.env.DSH_INSTALL_RELEASE);
+      console.log('Verified installed version ' + active.version);
+    }
   }
   console.log(JSON.stringify({ runtime: runtime.version, package: installed.version, installed: true, exemption: false, clientDiscovered: true, authenticatedAssets: assets.length }));
 } finally {

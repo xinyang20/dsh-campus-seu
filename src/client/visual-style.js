@@ -4,8 +4,7 @@ export const css = `
   --dsh-seu-card-edge: var(--dsw-alias-border-l2, #dbe3d8);
   --dsh-seu-quiet: var(--dsw-alias-label-secondary, #62725f);
   box-sizing: border-box; display: block; min-width: 0;
-  width: max(0px, calc(min(var(--dsh-composer-card-max-width, 712px), calc(var(--dsh-conversation-column-width, 100vw) - 32px)) - 24px));
-  max-width: min(928px, max(0px, calc(var(--dsh-conversation-column-width, 100vw) - 72px)));
+  width: min(calc(var(--dsh-composer-card-max-width, 712px) - 24px), calc(100vw - 72px), calc(100cqw - 24px)); max-width: 928px;
   margin-block: 0 8px; color: var(--dsw-alias-label-primary); font-family: inherit; font-size: 12px; font-weight: 400; line-height: 1.5; text-align: left; white-space: normal;
   container-type: inline-size; container-name: dsh-seu-welcome;
 }

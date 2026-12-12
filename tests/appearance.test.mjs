@@ -6,7 +6,7 @@ import { createPreferencesStore } from '../src/client/preferences.js';
 
 const SLOT_NAMES = ['sidebar.brand.name', 'conversation.hero.brand.mark'];
 
-function fixture({ enabled = true, failSlot, store } = {}) {
+function fixture({ enabled = true, failSlot, failTheme = false, store } = {}) {
   let snapshot = { enabled, campus: 'jiulonghu', showMotto: true };
   const listeners = new Set();
   const preferences = store ?? {
@@ -25,6 +25,7 @@ function fixture({ enabled = true, failSlot, store } = {}) {
       getTheme: () => ({ preference: 'system', active: { colorScheme: 'dark' } }),
       setTheme() { assert.fail('appearance must not change the host theme preference'); },
       overrideTokens(source, tokens) {
+        if (failTheme) throw new Error('theme registration failed');
         calls.push(['theme-add', source]);
         assert.equal(source, PLUGIN_ID);
         layers.set(source, tokens);
@@ -52,7 +53,7 @@ function fixture({ enabled = true, failSlot, store } = {}) {
       },
     },
   };
-  return { preferences, listeners, hostTokens, layers, originals, occupants, calls, components, ctx, setFailSlot(name) { failSlot = name; } };
+  return { preferences, listeners, hostTokens, layers, originals, occupants, calls, components, ctx, setFailTheme(value) { failTheme = value; } };
 }
 
 function persistedPreferences(enabled, { refuseRollback = false } = {}) {
@@ -139,23 +140,23 @@ test('decorations follow theme activation and are removed on disable, registrati
   assert.equal(decorated, false);
   assert.equal(cleanups, 1);
 
-  f.setFailSlot(SLOT_NAMES[1]);
+  f.setFailTheme(true);
   f.preferences.update({ enabled: true });
-  assert.equal(installs, 2);
+  assert.equal(installs, 1);
   assert.equal(decorated, false);
-  assert.equal(cleanups, 2);
+  assert.equal(cleanups, 1);
   assert.equal(f.preferences.getSnapshot().enabled, false);
   assert.equal(f.layers.has(PLUGIN_ID), false);
 
-  f.setFailSlot(undefined);
+  f.setFailTheme(false);
   f.preferences.update({ enabled: true });
   assert.equal(decorated, true);
-  assert.equal(installs, 3);
+  assert.equal(installs, 2);
   dispose();
   assert.equal(decorated, false);
-  assert.equal(cleanups, 3);
+  assert.equal(cleanups, 2);
   dispose();
-  assert.equal(cleanups, 3);
+  assert.equal(cleanups, 2);
 });
 
 test('unrelated preferences do not replace active layers or repeat slot registrations', () => {
@@ -170,9 +171,9 @@ test('unrelated preferences do not replace active layers or repeat slot registra
   dispose();
 });
 
-test('initial setup failure restores earlier slots, persists disabled and keeps the settings store usable', () => {
+test('initial token failure persists disabled and keeps the settings store usable', () => {
   const persistence = persistedPreferences(true);
-  const f = fixture({ failSlot: SLOT_NAMES[1], store: persistence.store });
+  const f = fixture({ failTheme: true, store: persistence.store });
   const errors = [];
   let ready = 0;
   const dispose = installAppearance(f.ctx, f.preferences, f.components, { onError: error => errors.push(error), onReady: () => { ready += 1; } });
@@ -181,11 +182,11 @@ test('initial setup failure restores earlier slots, persists disabled and keeps 
   assert.equal(f.preferences.getSnapshot().enabled, false);
   assert.equal(persistence.read().enabled, false);
   assert.equal(errors.length, 1);
-  assert.match(errors[0].message, /slot registration failed/);
+  assert.match(errors[0].message, /theme registration failed/);
   assert.match(errors[0].message, /主题外观已关闭/);
   assert.equal(ready, 0);
-  assert.deepEqual(f.calls.slice(-2), [['slot-remove', SLOT_NAMES[0]], ['theme-remove', PLUGIN_ID]]);
-  f.setFailSlot(undefined);
+  assert.deepEqual(f.calls, []);
+  f.setFailTheme(false);
   f.preferences.update({ enabled: true });
   assert.equal(f.layers.has(PLUGIN_ID), true);
   assert.equal(persistence.read().enabled, true);
@@ -196,7 +197,7 @@ test('initial setup failure restores earlier slots, persists disabled and keeps 
 
 test('enabling failure does not interrupt later preference subscribers and can be retried', () => {
   const persistence = persistedPreferences(false);
-  const f = fixture({ failSlot: SLOT_NAMES[1], store: persistence.store });
+  const f = fixture({ failTheme: true, store: persistence.store });
   let status = '';
   const dispose = installAppearance(f.ctx, f.preferences, f.components, { onError: error => { status = error.message; }, onReady: () => { status = ''; } });
   const seen = [];
@@ -207,7 +208,7 @@ test('enabling failure does not interrupt later preference subscribers and can b
   assert.equal(persistence.read().enabled, false);
   assert.equal(f.layers.has(PLUGIN_ID), false);
   assert.match(status, /启用失败/);
-  f.setFailSlot(undefined);
+  f.setFailTheme(false);
   f.preferences.update({ enabled: true });
   assert.equal(f.layers.has(PLUGIN_ID), true);
   assert.equal(seen.at(-1), true);
@@ -218,7 +219,7 @@ test('enabling failure does not interrupt later preference subscribers and can b
 
 test('failed preference rollback is reported while appearance stays off and later subscribers still run', () => {
   const persistence = persistedPreferences(false, { refuseRollback: true });
-  const f = fixture({ failSlot: SLOT_NAMES[1], store: persistence.store });
+  const f = fixture({ failTheme: true, store: persistence.store });
   const errors = [];
   const dispose = installAppearance(f.ctx, f.preferences, f.components, { onError: error => errors.push(error) });
   let notifications = 0;
@@ -243,4 +244,17 @@ test('all theme overrides provide both schemes and preserve semantic error, warn
     assert.ok(modes.light.trim() && modes.dark.trim(), `${name} cannot be blank`);
     assert.doesNotMatch(name, /--dsw-alias-state-(?:error|warn|success)-/);
   }
+});
+
+test('one failing optional slot preserves the theme and other slots until disabled', () => {
+  const f = fixture({ failSlot: SLOT_NAMES[1] });
+  const warnings = [];
+  const dispose = installAppearance(f.ctx, f.preferences, f.components, { onError: error => warnings.push(error.message) });
+  assert.ok(warnings[0].includes(SLOT_NAMES[1]));
+  assert.equal(f.preferences.getSnapshot().enabled, true);
+  assert.equal(f.occupants.get(SLOT_NAMES[0]).component, f.components[SLOT_NAMES[0]]);
+  assert.equal(f.layers.has(PLUGIN_ID), true);
+  dispose();
+  assert.deepEqual(f.occupants, f.originals);
+  assert.equal(f.layers.has(PLUGIN_ID), false);
 });

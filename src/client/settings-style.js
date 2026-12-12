@@ -20,6 +20,11 @@ export const css = `
 .dsh-seu-settings input:disabled,.dsh-seu-settings button:disabled { opacity:.45; cursor:default; }
 .dsh-seu-settings select,.dsh-seu-button { border:1px solid var(--dsw-alias-border-l3); border-radius:8px; background:var(--dsw-alias-bg-base); color:inherit; padding:8px 12px; font:inherit; font-size:12px; line-height:1.5; max-width:100%; cursor:pointer; }
 .dsh-seu-button { flex:none; }
+.dsh-seu-install { flex-wrap:wrap; gap:10px; }
+.dsh-seu-install select { flex:1; min-width:130px; }
+.dsh-seu-install .dsh-seu-button { background:#365b40; color:white; border-color:#365b40; }
+.dsh-seu-install .dsh-seu-button:hover:not(:disabled) { background:#274730; }
+.dsh-seu-progress { display:block; width:100%; margin-bottom:8px; accent-color:#52775a; }
 .dsh-seu-button:hover:not(:disabled) { background:var(--dsw-alias-interactive-bg-hover); }
 .dsh-seu-settings :is(input,select,button,summary):focus-visible { outline:2px solid var(--dsw-alias-state-business-primary); outline-offset:3px; }
 .dsh-seu-setting-note { margin:0 0 14px; font-size:12px; color:var(--dsw-alias-label-secondary); }
