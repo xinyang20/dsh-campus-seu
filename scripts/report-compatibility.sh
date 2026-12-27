@@ -21,7 +21,7 @@ while IFS=$'\t' read -r job result id; do
   elif [[ "$result" == failure || "$result" == timed_out ]]; then
     category="安装或功能验证"
     logs=$(gh run view "$GITHUB_RUN_ID" --job "$id" --log-failed 2>/dev/null || true)
-    if grep -Eqi 'ENOTFOUND|ETIMEDOUT|ECONNRESET|EAI_AGAIN|ERR_PNPM_FETCH|fetch failed|registry returned' <<< "$logs"; then
+    if grep -Eqi 'ENOTFOUND|ETIMEDOUT|ECONNRESET|EAI_AGAIN|ERR_PNPM_FETCH|fetch failed|registry returned|curl: .*404' <<< "$logs"; then
       category="网络或注册表"
     elif grep -Eqi 'requires Node|Cordis peer mismatch|ERR_PNPM_PEER_DEP_ISSUES|ERR_DLOPEN_FAILED' <<< "$logs"; then
       category="运行时或依赖"

@@ -87,6 +87,11 @@ jobs:
           git diff --exit-code -- lib/client.js
           pnpm pack --pack-destination .runtime/dist
           pnpm exec node scripts/inspect-package.mjs
+      - name: Wait for the published tarball on this runner's registry edge
+        if: env.SOURCE == 'npm'
+        run: |
+          curl -fsSI --max-time 15 --retry 24 --retry-delay 15 --retry-max-time 390 --retry-all-errors \
+            "https://registry.npmjs.org/dsh-campus-seu/-/dsh-campus-seu-$VERSION.tgz" -o /dev/null
       - name: Install selected package and test authenticated assets, navigation and layout
         run: pnpm run check:host verify "$DSH_VERSION" "$SOURCE" "$VERSION" 2>&1 | tee host.log
         shell: bash

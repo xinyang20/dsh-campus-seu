@@ -98,16 +98,31 @@ jobs:
           CHANNEL: ${{ needs.prepare.outputs.channel }}
         run: |
           file="dsh-campus-seu-$VERSION.tgz"
-          url="https://registry.npmjs.org/dsh-campus-seu/$VERSION"
-          code=$(curl -sS -o manifest.json -w '%{http_code}' "$url")
+          registry=https://registry.npmjs.org/dsh-campus-seu
+          # A preflight 404 can be cached for five minutes. Keep it off the normal install URL.
+          code=$(curl -sS -o manifest.json -w '%{http_code}' "$registry/$VERSION?preflight=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT")
           case "$code" in
-            404) pnpm publish "./$file" --access public --tag "$CHANNEL" --no-git-checks --registry=https://registry.npmjs.org/ ;;
+            404)
+              pnpm publish "./$file" --access public --tag "$CHANNEL" --no-git-checks --registry=https://registry.npmjs.org/ ||
+                echo "::warning::Publish not confirmed. Checking the registry without retrying the upload."
+              ;;
             200) echo "Checking existing npm package" ;;
             *) exit 1 ;;
           esac
-          curl -fsS --retry 5 --retry-all-errors "$url" -o manifest.json
+          # npm may return success while processing a new package. Wait for both the tag and the tarball.
+          ready=false
+          for attempt in {1..36}; do
+            if curl -fsS --max-time 15 "$registry/$CHANNEL?verify=$GITHUB_RUN_ID-$attempt" -o manifest.json &&
+               jq -e --arg v "$VERSION" '.version == $v' manifest.json >/dev/null &&
+               curl -fsSI --max-time 15 "$registry/-/$file" -o /dev/null; then
+              ready=true
+              break
+            fi
+            sleep 15
+          done
+          if [[ "$ready" != true ]]; then echo "::error::npm release not confirmed. Keep GitHub draft."; exit 1; fi
           jq -e --arg v "$VERSION" '.name == "dsh-campus-seu" and .version == $v and .dsh.bundle.patch == "./cordis.patch.yml"' manifest.json
-          curl -fsS --retry 5 --retry-all-errors "https://registry.npmjs.org/dsh-campus-seu/-/$file" -o published.tgz
+          curl -fsS --retry 5 --retry-all-errors "$registry/-/$file" -o published.tgz
           cmp "$file" published.tgz
           pnpm view "dsh-campus-seu@$VERSION" version engines dsh dist-tags --json
           test "$(pnpm view "dsh-campus-seu@$CHANNEL" version)" = "$VERSION"
