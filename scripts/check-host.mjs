@@ -1,4 +1,5 @@
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, realpath } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import semver from 'semver';
@@ -26,6 +27,12 @@ if (command === 'discover') {
   const installed = JSON.parse(await readFile(path.join(host, 'package.json'), 'utf8'));
   if (installed.version !== version || !semver.satisfies(process.version, installed.engines.node)) {
     throw new Error(`DSH ${version} requires Node ${installed.engines.node}`);
+  }
+  // DSH's engines gate does not check Cordis. Resolve it from the tested host, not the development baseline.
+  const hostRequire = createRequire(await realpath(path.join(host, 'package.json')));
+  const cordis = hostRequire('@deepseek-ai/cordis/package.json').version;
+  if (!semver.satisfies(cordis, manifest.peerDependencies['@deepseek-ai/cordis'])) {
+    throw new Error(`DSH ${version} uses Cordis ${cordis} outside the plugin's peer range`);
   }
   run(['run', 'check']);
   run(['pack', '--pack-destination', '.runtime/dist']);

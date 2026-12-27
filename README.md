@@ -34,18 +34,18 @@
 
 ## 安装
 
-插件 `v0.4.0` 支持 DSH Web 的 `0.2.1-rc.2` 起的 0.2.1、`0.2.2-rc.1` 起的 0.2.2、`0.2.3-alpha.2` 起的后续 0.2.x，以及 `0.3.0-rc.1` 起的 0.3.x。CLI/TUI 不适用。先确认 `dsh --version`，并将下面的 `YOUR_PROFILE` 替换为你正在使用的 Web profile 名称。
+插件 `v0.4.1` 支持 DSH Web 的 `0.2.1-rc.2` 起的 0.2.1、`0.2.2-rc.1` 起的 0.2.2、`0.2.3-alpha.2` 起的后续 0.2.x、`0.3.0-rc.1` 起的 0.3.x 和 `0.4.0-rc.1` 起的 0.4.x。CLI/TUI 不适用。先确认 `dsh --version`，并将下面的 `YOUR_PROFILE` 替换为你正在使用的 Web profile 名称。
 
-推荐从 [v0.4.0 Release](https://github.com/xinyang20/dsh-campus-seu/releases/tag/v0.4.0) 安装预构建包，无需在用户机器编译：
+推荐从 [GitHub Releases](https://github.com/xinyang20/dsh-campus-seu/releases) 选择与宿主兼容的预构建包。以下命令以 v0.4.1 为例，远程安装需对应版本已发布。
 
 ```sh
-dsh plugin --profile YOUR_PROFILE add https://github.com/xinyang20/dsh-campus-seu/releases/download/v0.4.0/dsh-campus-seu-0.4.0.tgz --ignore-scripts
+dsh plugin --profile YOUR_PROFILE add https://github.com/xinyang20/dsh-campus-seu/releases/download/v0.4.1/dsh-campus-seu-0.4.1.tgz --ignore-scripts
 ```
 
 也可从 GitHub 安装，固定 tag 可避免继续使用旧版本的安装来源：
 
 ```sh
-dsh plugin --profile YOUR_PROFILE add github:xinyang20/dsh-campus-seu#v0.4.0 --ignore-scripts
+dsh plugin --profile YOUR_PROFILE add github:xinyang20/dsh-campus-seu#v0.4.1 --ignore-scripts
 ```
 
 安装后重新启动该 profile 的 DSH Web 并刷新浏览器，在「设置 → 校园主题(SEU)」中调整。校园主题默认启用，叮东默认关闭。
@@ -53,7 +53,7 @@ dsh plugin --profile YOUR_PROFILE add github:xinyang20/dsh-campus-seu#v0.4.0 --i
 也可下载 Release 的 `.tgz` 后安装本地文件：
 
 ```sh
-dsh plugin --profile YOUR_PROFILE add ./dsh-campus-seu-0.4.0.tgz --ignore-scripts
+dsh plugin --profile YOUR_PROFILE add ./dsh-campus-seu-0.4.1.tgz --ignore-scripts
 ```
 
 卸载后同样重新启动 DSH Web：
@@ -64,7 +64,7 @@ dsh plugin --profile YOUR_PROFILE remove dsh-campus-seu
 
 从 v0.4.0 起，在「设置 → 校园主题(SEU) → 插件更新」点击「检查更新」，选择正式版本后可直接安装或重装。检查时浏览器会访问 GitHub Releases API，安装由当前 DSH 的插件管理器执行。若宿主提示重启，请重启后核对版本。降级到旧版会失去更新入口。
 
-首次从旧版升级或宿主已停用插件时，在 DSH 插件管理页使用 `github:xinyang20/dsh-campus-seu#v0.4.0`，也可以在原 profile 执行上面的安装命令。
+若宿主已停用旧版插件，可在 DSH 插件管理页添加兼容的本地 `.tgz` 文件，也可以在原 profile 执行上面的安装命令。
 
 ## 使用与数据
 
@@ -100,7 +100,7 @@ pnpm run verify-package
 
 ## 兼容性与验证
 
-项目使用相同的 DSH 引擎和宿主 peer 范围。默认开发基线为 DSH `0.2.1-rc.3`。兼容性检查使用 Node.js 24.22.3 或更新的 24.x、pnpm 10.33.2 和 Chrome。可运行 `pnpm run check:host discover` 查询测试目标，运行 `pnpm run check:host test 0.3.0-rc.1` 在独立 profile 验证安装、启动、认证、主题与设置交互。
+项目使用相同的 DSH 引擎和宿主 peer 范围。默认开发基线为 DSH `0.2.1-rc.3`。兼容性检查使用 Node.js 24.22.3 或更新的 24.x、pnpm 10.33.2 和 Chrome。可运行 `pnpm run check:host discover` 查询测试目标，运行 `pnpm run check:host test 0.4.0-rc.1` 检查宿主实际使用的 Cordis 版本，并在独立 profile 验证安装、启动、认证、主题与设置交互。
 
 欢迎卡扩展了 `conversation.hero.brand.mark` 品牌插槽的布局；升级宿主后需重新检查外观。其他插件同时占用该插槽或覆盖相同颜色时，显示受优先级与覆盖顺序影响。仍使用 DSH `0.2.0-rc.2` 时，请安装 [v0.3.0](https://github.com/xinyang20/dsh-campus-seu/releases/tag/v0.3.0)。
 

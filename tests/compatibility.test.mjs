@@ -14,7 +14,10 @@ test('the release manifest passes the installed DSH compatibility gate without e
   assert.equal(evaluatePluginCompatibility(manifest), undefined);
 });
 
-for (const runtimeVersion of ['0.2.1-rc.2', '0.2.1-rc.3', '0.2.1', '0.2.2-rc.1', '0.2.2', '0.2.3-alpha.2', '0.2.3-alpha.4', '0.2.4-alpha.1', '0.3.0-rc.1', '0.3.0', '0.3.1-alpha.1']) {
+for (const runtimeVersion of [
+  '0.2.1-rc.2', '0.2.1-rc.3', '0.2.1', '0.2.2-rc.1', '0.2.2', '0.2.3-alpha.2', '0.2.3-alpha.4', '0.2.4-alpha.1',
+  '0.3.0-rc.1', '0.3.0-rc.5', '0.3.0', '0.3.1-alpha.1', '0.4.0-rc.1', '0.4.0', '0.4.1-alpha.1',
+]) {
   test(`the declared support range admits ${runtimeVersion} through both engines and peers`, () => {
     assert.equal(evaluatePluginCompatibility(manifest, {}, runtimeVersion), undefined);
     const peerManifest = { ...manifest, engines: { node: manifest.engines.node } };
@@ -22,7 +25,7 @@ for (const runtimeVersion of ['0.2.1-rc.2', '0.2.1-rc.3', '0.2.1', '0.2.2-rc.1',
   });
 }
 
-for (const runtimeVersion of ['0.2.0-rc.2', '0.2.1-rc.1', '0.2.2-alpha.1', '0.2.3-alpha.1', '0.3.0-alpha.1']) {
+for (const runtimeVersion of ['0.2.0-rc.2', '0.2.1-rc.1', '0.2.2-alpha.1', '0.2.3-alpha.1', '0.3.0-alpha.1', '0.4.0-alpha.3']) {
   test(`the declared support range rejects ${runtimeVersion} without exemptions`, () => {
     const issue = evaluatePluginCompatibility(manifest, {}, runtimeVersion);
     assert.ok(issue);
