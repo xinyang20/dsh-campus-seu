@@ -1,0 +1,149 @@
+name: Release SEU
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-dsh-campus-seu
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: startsWith(github.ref, 'refs/tags/v') && github.ref_protected && vars.NPM_TRUSTED_PUBLISHING == 'enabled'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      channel: ${{ steps.version.outputs.channel }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - id: version
+        run: |
+          version=$(jq -r .version package.json)
+          [[ "$GITHUB_REF_NAME" == "v$version" ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$version" == *-* ]]; then echo channel=next; else echo channel=latest; fi >> "$GITHUB_OUTPUT"
+      - run: |
+          pnpm run check
+          git diff --exit-code -- lib/client.js
+          pnpm pack --pack-destination .runtime/dist
+          pnpm exec node scripts/inspect-package.mjs "$GITHUB_REF_NAME"
+          pnpm run check:host verify 0.4.0-rc.1 candidate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: .runtime/dist/dsh-campus-seu-${{ steps.version.outputs.version }}.tgz
+          if-no-files-found: error
+          overwrite: true
+
+  draft:
+    needs: prepare
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          file="dsh-campus-seu-$VERSION.tgz"
+          awk -v version="$VERSION" '/^## / { if (found) exit; found=($2==version); next } found' CHANGELOG.md > notes.md
+          test -s notes.md
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release download "$GITHUB_REF_NAME" -p "$file" -D existing
+            cmp "$file" "existing/$file"
+          else
+            gh release create "$GITHUB_REF_NAME" "$file" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md
+          fi
+
+  publish:
+    needs: [prepare, draft]
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+      - env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          CHANNEL: ${{ needs.prepare.outputs.channel }}
+        run: |
+          file="dsh-campus-seu-$VERSION.tgz"
+          url="https://registry.npmjs.org/dsh-campus-seu/$VERSION"
+          code=$(curl -sS -o manifest.json -w '%{http_code}' "$url")
+          case "$code" in
+            404) pnpm publish "./$file" --access public --tag "$CHANNEL" --no-git-checks --registry=https://registry.npmjs.org/ ;;
+            200) echo "Checking existing npm package" ;;
+            *) exit 1 ;;
+          esac
+          curl -fsS --retry 5 --retry-all-errors "$url" -o manifest.json
+          jq -e --arg v "$VERSION" '.name == "dsh-campus-seu" and .version == $v and .dsh.bundle.patch == "./cordis.patch.yml"' manifest.json
+          curl -fsS --retry 5 --retry-all-errors "https://registry.npmjs.org/dsh-campus-seu/-/$file" -o published.tgz
+          cmp "$file" published.tgz
+          pnpm view "dsh-campus-seu@$VERSION" version engines dsh dist-tags --json
+          test "$(pnpm view "dsh-campus-seu@$CHANNEL" version)" = "$VERSION"
+
+  verify:
+    needs: [prepare, publish]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm run check:host verify 0.4.0-rc.1 npm "${{ needs.prepare.outputs.version }}"
+
+  publish-github:
+    needs: [prepare, verify]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ needs.prepare.outputs.channel }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          flags=(--latest)
+          if [[ "$CHANNEL" == next ]]; then flags=(--prerelease --latest=false); fi
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false "${flags[@]}"
+          file="dsh-campus-seu-$VERSION.tgz"
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" -p "$file" -D public
+          cmp "$file" "public/$file"

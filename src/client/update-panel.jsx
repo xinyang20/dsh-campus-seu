@@ -1,22 +1,25 @@
 import React, { useSyncExternalStore } from 'react';
 
-export function UpdatePanel({ updater }) {
-  const { current, selected, versions, busy, error, message, pending } = useSyncExternalStore(updater.subscribe, updater.getSnapshot);
-  const locked = Boolean(busy || pending);
-  return <section className="dsh-seu-setting-group" aria-label="插件更新">
+const hints = {
+  registry: '已通过 npm 安装。在 DSH 插件详情页检查并确认更新。',
+  git: '当前使用固定 Git 提交。通过原仓库更新，或按安装说明手动迁移至 npm。',
+  manual: '此来源未提供注册表更新。开发目录请手动维护。切换至 npm 前请先确认目标版本可用，并记下原安装来源。',
+  restricted: '当前插件不可修改或未正常加载，请在有管理权限的 DSH 中检查插件状态。',
+  unavailable: '无法读取安装来源，请在有管理权限的 DSH 中查看插件详情。',
+};
+
+export function UpdatePanel({ updater, close }) {
+  const { current, source, canOpen } = useSyncExternalStore(updater.subscribe, updater.getSnapshot);
+  return <section className="dsh-seu-setting-group" aria-label="插件更新" data-update-source={source}>
     <div className="dsh-seu-setting-row">
       <span><strong>插件更新</strong><small>当前运行 v{current}</small></span>
-      <button className="dsh-seu-button" disabled={locked} onClick={updater.check}>检查更新</button>
+      {canOpen && <button className="dsh-seu-button" onClick={() => updater.open(close)}>管理插件</button>}
     </div>
-    {versions.length > 0 && <div className="dsh-seu-setting-row dsh-seu-install">
-      <select aria-label="选择插件版本" value={selected} disabled={locked} onChange={event => updater.select(event.target.value)}>
-        {!selected && <option value="" disabled>选择插件版本</option>}
-        {versions.map(version => <option key={version} value={version}>v{version}{version === current ? ' · 当前版本' : ''}</option>)}
-      </select>
-      <button className="dsh-seu-button" disabled={locked || !selected} onClick={updater.install}>{selected === current ? '重新安装' : '安装所选版本'}</button>
-    </div>}
-    {busy && <progress aria-label={message} className="dsh-seu-progress" />}
-    {(message || error) && <p className={`dsh-seu-setting-note ${error ? 'dsh-seu-setting-error' : ''}`} role={error ? 'alert' : 'status'}>{error || message}</p>}
-    {selected && selected !== current && !pending && !busy && <p className="dsh-seu-setting-note">将从 GitHub 安装 v{selected}，由 DSH 检查兼容性。旧版本可能缺少更新入口。</p>}
+    <p className="dsh-seu-setting-note" role="status">{hints[source]}{!canOpen && '请手动打开「插件 → dsh-campus-seu」。'}</p>
+    <p className="dsh-seu-setting-note">
+      <a href="https://github.com/xinyang20/dsh-campus-seu/releases" target="_blank" rel="noopener noreferrer">版本记录</a>
+      {' · '}
+      <a href="https://github.com/xinyang20/dsh-campus-seu#安装" target="_blank" rel="noopener noreferrer">安装与迁移说明</a>
+    </p>
   </section>;
 }

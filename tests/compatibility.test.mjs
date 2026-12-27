@@ -16,7 +16,7 @@ test('the release manifest passes the installed DSH compatibility gate without e
 
 for (const runtimeVersion of [
   '0.2.1-rc.2', '0.2.1-rc.3', '0.2.1', '0.2.2-rc.1', '0.2.2', '0.2.3-alpha.2', '0.2.3-alpha.4', '0.2.4-alpha.1',
-  '0.3.0-rc.1', '0.3.0-rc.5', '0.3.0', '0.3.1-alpha.1', '0.4.0-rc.1', '0.4.0', '0.4.1-alpha.1',
+  '0.3.0-rc.1', '0.3.0-rc.5', '0.3.0', '0.3.1-alpha.1', '0.4.0-rc.1', '0.4.0', '0.4.1-alpha.1', '0.5.0-alpha.1', '0.5.0', '1.0.0',
 ]) {
   test(`the declared support range admits ${runtimeVersion} through both engines and peers`, () => {
     assert.equal(evaluatePluginCompatibility(manifest, {}, runtimeVersion), undefined);
@@ -84,12 +84,7 @@ test('the DSH gate reproduces the incompatible v0.3.0 host requirements', () => 
   assert.equal(issue.exempted, false);
 });
 
-test('the next minor prerelease stays blocked and DSH peer ranges match the engine', () => {
-  const upper = manifest.engines.dsh.split(' ').at(-1).slice(1);
-  assert.match(upper, /^\d+\.\d+\.0-0$/);
-  for (const version of [upper, upper.replace(/-0$/, '-alpha.1'), upper.replace(/-0$/, '')]) {
-    assert.ok(evaluatePluginCompatibility(manifest, {}, version));
-  }
+test('DSH peers share the open engine range', () => {
   for (const name of ['@deepseek-ai/dsh-client-connection', '@deepseek-ai/dsh-host-webserver']) {
     assert.equal(manifest.peerDependencies[name], manifest.engines.dsh);
   }

@@ -34,37 +34,35 @@
 
 ## 安装
 
-插件 `v0.4.1` 支持 DSH Web 的 `0.2.1-rc.2` 起的 0.2.1、`0.2.2-rc.1` 起的 0.2.2、`0.2.3-alpha.2` 起的后续 0.2.x、`0.3.0-rc.1` 起的 0.3.x 和 `0.4.0-rc.1` 起的 0.4.x。CLI/TUI 不适用。先确认 `dsh --version`，并将下面的 `YOUR_PROFILE` 替换为你正在使用的 Web profile 名称。
+### 推荐使用 npm
 
-推荐从 [GitHub Releases](https://github.com/xinyang20/dsh-campus-seu/releases) 选择与宿主兼容的预构建包。以下命令以 v0.4.1 为例，远程安装需对应版本已发布。
-
-```sh
-dsh plugin --profile YOUR_PROFILE add https://github.com/xinyang20/dsh-campus-seu/releases/download/v0.4.1/dsh-campus-seu-0.4.1.tgz --ignore-scripts
-```
-
-也可从 GitHub 安装，固定 tag 可避免继续使用旧版本的安装来源：
+在 DSH 的「插件 → 添加插件」里输入 `dsh-campus-seu`。使用前可以通过 `pnpm view dsh-campus-seu version` 确认正式版已经上架。也可在终端中为指定的 Web profile 安装，请将 `YOUR_PROFILE` 替换为目标 profile 名称。
 
 ```sh
-dsh plugin --profile YOUR_PROFILE add github:xinyang20/dsh-campus-seu#v0.4.1 --ignore-scripts
+dsh plugin --profile YOUR_PROFILE add dsh-campus-seu --ignore-scripts
 ```
 
-安装后重新启动该 profile 的 DSH Web 并刷新浏览器，在「设置 → 校园主题(SEU)」中调整。校园主题默认启用，叮东默认关闭。
+按宿主提示重启或刷新，在「设置 → 校园主题(SEU)」调整主题，叮东默认关闭。此插件只提供 Web 界面，不改变 CLI 或 TUI。
 
-也可下载 Release 的 `.tgz` 后安装本地文件：
+### 更新与迁移
+
+在主题设置中点「管理插件」打开 DSH 插件详情页。支持注册表更新的宿主会在插件管理页检查新版本，由用户确认安装。主题只读取宿主返回的安装状态，不轮询 GitHub，不自动卸载、重装或重启。旧版宿主没有跳转入口时，请手动打开「插件」。无管理权限时请在有权限的宿主上操作。
+
+Git 标签、Release 附件和本地目录不会自动切换成 npm 来源。固定 Git 提交也只能在同仓库及同一子目录内更新。迁移前请确认 npm 上存在兼容版本，记下原版本、来源、启用状态和恢复方法。在同一 profile 的「插件」页移除旧来源，再添加同名 npm 包。重启后核对版本、来源、启用状态和偏好。保留原浏览器和站点数据，以便继续使用校区和叮东偏好。迁移失败时用原来源恢复。
+
+指定版本、重装和回退属于手动操作。必要时先移除当前包，再添加 `dsh-campus-seu@版本号` 或安装原始附件。恢复到 GitHub 来源后，后续需要重新迁移才能使用注册表更新。
+
+### GitHub 与离线安装
+
+[GitHub Releases](https://github.com/xinyang20/dsh-campus-seu/releases) 提供版本说明和压缩包。以下安装方式任选一种，远程安装要求相应版本已经发布。
 
 ```sh
-dsh plugin --profile YOUR_PROFILE add ./dsh-campus-seu-0.4.1.tgz --ignore-scripts
+dsh plugin --profile YOUR_PROFILE add github:xinyang20/dsh-campus-seu#v0.4.2 --ignore-scripts
+dsh plugin --profile YOUR_PROFILE add https://github.com/xinyang20/dsh-campus-seu/releases/download/v0.4.2/dsh-campus-seu-0.4.2.tgz --ignore-scripts
+dsh plugin --profile YOUR_PROFILE add ./dsh-campus-seu-0.4.2.tgz --ignore-scripts
 ```
 
-卸载后同样重新启动 DSH Web：
-
-```sh
-dsh plugin --profile YOUR_PROFILE remove dsh-campus-seu
-```
-
-从 v0.4.0 起，在「设置 → 校园主题(SEU) → 插件更新」点击「检查更新」，选择正式版本后可直接安装或重装。检查时浏览器会访问 GitHub Releases API，安装由当前 DSH 的插件管理器执行。若宿主提示重启，请重启后核对版本。降级到旧版会失去更新入口。
-
-若宿主已停用旧版插件，可在 DSH 插件管理页添加兼容的本地 `.tgz` 文件，也可以在原 profile 执行上面的安装命令。
+卸载可用 `dsh plugin --profile YOUR_PROFILE remove dsh-campus-seu`。
 
 ## 使用与数据
 
@@ -96,11 +94,30 @@ pnpm pack --pack-destination .runtime/dist
 pnpm run verify-package
 ```
 
-分发包只包含插件入口、客户端产物、素材、补丁和必要说明，不含开发实例、认证配置、缓存、截图或用户自选图片。保留 `private: true` 以防意外发布 npm；不影响 GitHub 与 tarball 安装。
+分发包只包含插件入口、客户端产物、素材、补丁和必要说明，不含开发实例、认证配置、缓存、截图或用户自选图片。
 
 ## 兼容性与验证
 
-项目使用相同的 DSH 引擎和宿主 peer 范围。默认开发基线为 DSH `0.2.1-rc.3`。兼容性检查使用 Node.js 24.22.3 或更新的 24.x、pnpm 10.33.2 和 Chrome。可运行 `pnpm run check:host discover` 查询测试目标，运行 `pnpm run check:host test 0.4.0-rc.1` 检查宿主实际使用的 Cordis 版本，并在独立 profile 验证安装、启动、认证、主题与设置交互。
+**允许加载的范围** 从 DSH 0.2.1-rc.2、0.2.2-rc.1、0.2.3-alpha.2、0.3.0-rc.1 和 0.4.0-rc.1 分段起算，保留历史上排除的早期预发布区间。从 0.4.0-rc.1 起，DSH 引擎和对应 peer 不设上限。未来预发布版和大版本通过版本判断不代表已经完成运行验证。Cordis 和 Node.js 仍有独立要求。
+
+**真实宿主验证** 当前测试目标包括 0.2.1-rc.2、0.2.3-alpha.4、0.3.0-rc.5、0.4.0-rc.1。实际通过的宿主和插件版本以 [Actions 记录](https://github.com/xinyang20/dsh-campus-seu/actions/workflows/compatibility.yml) 和各版本发布说明为准。开发基线仍为 0.2.1-rc.3，兼容性测试使用 Node.js 24.22.3 或更新的 24.x、pnpm 10.33.2 和 Chrome。
+
+PR 和主分支验证源码构建的候选包。每天北京时间 10:17 的任务从 npm 读取一次 latest 并锁定确切版本。手动任务也能单独验证 GitHub 附件。发布包验证不会改清单或重新打包。测试使用隔离的 DSH_HOME，验证启动、素材认证、主题、更新入口和布局。失败按来源、宿主和类别跟踪，复测通过后关闭对应问题。
+
+```sh
+pnpm --silent run check:host discover
+pnpm run check:host test 0.4.0-rc.1
+pnpm run check:host verify 0.4.0-rc.1 github 0.4.1
+pnpm run check:host verify 0.4.0-rc.1 npm 0.4.2
+```
+
+本地注册表演练需先准备 0.4.0-rc.1 宿主及 `.runtime/dist` 内的 0.4.1 和当前版本安装包，然后执行 `pnpm exec node scripts/registry-test.mjs 0.4.1`。它只在回环地址提供这两个版本。
+
+## 发布
+
+从版本标签构建一次，用 `pnpm exec node scripts/inspect-package.mjs v0.4.2` 核对文件和清单。首发使用本人授权的 npm 登录，GitHub 草稿和 npm 使用同一份已经验证的压缩包。确认 npm 上的确切版本、标签及 DSH 安装结果后再公开 GitHub Release。若 npm 已成功，先核对已上传内容，继续完成 GitHub 发布，避免重复发布。
+
+自动发布默认关闭。确认首发完成、版本标签已保护且在 npm 配好 GitHub Actions Trusted Publisher 后，使用仓库 `xinyang20/dsh-campus-seu`、工作流 `release.yml`、环境 `npm`，设置仓库变量 `NPM_TRUSTED_PUBLISHING=enabled`。仅受保护的版本标签触发正式流程，预发布使用 next 与 GitHub 预发布标记。维护者需限制标签创建和 npm 环境审批权限。
 
 欢迎卡扩展了 `conversation.hero.brand.mark` 品牌插槽的布局；升级宿主后需重新检查外观。其他插件同时占用该插槽或覆盖相同颜色时，显示受优先级与覆盖顺序影响。仍使用 DSH `0.2.0-rc.2` 时，请安装 [v0.3.0](https://github.com/xinyang20/dsh-campus-seu/releases/tag/v0.3.0)。
 
