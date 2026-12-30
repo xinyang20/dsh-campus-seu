@@ -3,11 +3,34 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
+import { assertCordisPeer } from '../scripts/compatibility.mjs';
 
 const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 // Use the same compatibility gate as the installed DSH, including prerelease handling.
 const require = createRequire(import.meta.resolve('@deepseek-ai/dsh/package.json'));
 const { evaluatePluginCompatibility, getDshRuntimeVersion } = await import(pathToFileURL(require.resolve('@deepseek-ai/dsh-app-boot')).href);
+
+test('Cordis peer checks accept prerelease patches within the installed range', () => {
+  const range = manifest.peerDependencies['@deepseek-ai/cordis'];
+  for (const version of ['4.3.0', '4.3.1-alpha.1', '4.3.1-beta.1', '4.3.1-rc.1', '4.3.1']) {
+    assertCordisPeer(range, version);
+  }
+  assertCordisPeer('~4.2.0-alpha.1', '4.2.0-alpha.1');
+});
+
+test('Cordis peer checks preserve lower bounds and exclude the next release line', () => {
+  for (const version of ['4.3.0-alpha.1', '4.4.0-alpha.1', '4.4.0', '5.0.0']) {
+    assert.throws(() => assertCordisPeer('~4.3.0', version), /Cordis peer mismatch/);
+  }
+  assert.throws(() => assertCordisPeer('~4.2.0-alpha.1', '4.2.0-alpha.0'), /Cordis peer mismatch/);
+});
+
+test('Cordis checks reject missing or invalid peer ranges and host versions', () => {
+  for (const value of [undefined, '', '  ', 'invalid']) {
+    assert.throws(() => assertCordisPeer(value, '4.3.1-alpha.1'), /Cordis peer mismatch/);
+    assert.throws(() => assertCordisPeer('~4.3.0', value), /Cordis peer mismatch/);
+  }
+});
 
 test('the release manifest passes the installed DSH compatibility gate without exemptions', () => {
   assert.equal(getDshRuntimeVersion(), manifest.devDependencies['@deepseek-ai/dsh']);

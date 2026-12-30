@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { access, mkdir, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { assertCordisPeer } from './compatibility.mjs';
 import { env, root } from './run.mjs';
 
 const manifest = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
@@ -63,7 +64,9 @@ if (registry) {
   const profileManifest = JSON.parse(await readFile(path.join(profileDirectory, 'package.json'), 'utf8'));
   assert.ok(semver.satisfies(expected, profileManifest.dependencies[manifest.name], { includePrerelease: true }));
 }
-if (process.env.DSH_CORDIS) assert.ok(semver.satisfies(process.env.DSH_CORDIS, installed.peerDependencies['@deepseek-ai/cordis']), 'Cordis peer mismatch');
+if (process.env.DSH_EXPECT_VERSION || process.env.DSH_CORDIS !== undefined) {
+  assertCordisPeer(installed.peerDependencies?.['@deepseek-ai/cordis'], process.env.DSH_CORDIS);
+}
 await access(path.join(installedDirectory, installed.exports['./client']));
 assert.equal(await access(path.join(profileDirectory, 'compatibility.json')).then(() => true, () => false), false);
 const documents = path.join(directory, 'documents');
